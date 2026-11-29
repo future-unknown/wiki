@@ -33,7 +33,8 @@ describe('wiki-api: personal tables', () => {
         admin: { actor: { type: 'human', id: 'user_admin', onBehalfOf: null }, everyone: true },
         dana: { actor: { type: 'human', id: 'user_dana', onBehalfOf: null } },
         eli: { actor: { type: 'human', id: 'user_eli', onBehalfOf: null } },
-        site: { actor: { type: 'agent', id: 'app_portal', onBehalfOf: 'user_dana' } }
+        site: { actor: { type: 'agent', id: 'app_portal', onBehalfOf: 'user_dana' } },
+        desk: { actor: { type: 'agent', id: 'app_desk', onBehalfOf: 'user_admin' }, others: true }
       }
     })
     const app = express()
@@ -89,6 +90,32 @@ describe('wiki-api: personal tables', () => {
     // a shared table takes no person
     const shared = await rpc('wiki.set', { path: 'acme:lessons', value: { id: 'a' }, person: 'user_dana' }, 'admin')
     shared.error.message.should.match(/apply to a personal table/)
+  })
+
+  it('lets a principal marked others name a person, and gives it its own rows where it names none', async () => {
+    const { rpc } = await createApi()
+    await rpc('wiki.set', { path: 'acme:progress', value: { id: 'l1', n: 1 } }, 'dana')
+    await rpc('wiki.set', { path: 'acme:progress', value: { id: 'l9' } }, 'desk')
+
+    // naming nobody: its own, never everyone's
+    const own = await rpc('wiki.records', { path: 'acme:progress' }, 'desk')
+    own.result.rows.should.deepEqual({ of: 'person', person: 'user_admin' })
+    owners(own).should.deepEqual([['user_admin', 'l9']])
+
+    // naming one: theirs, to read, write and delete
+    owners(await rpc('wiki.records', { path: 'acme:progress', person: 'user_dana' }, 'desk')).should.deepEqual([['user_dana', 'l1']])
+    const written = await rpc('wiki.set', { path: 'acme:progress', value: { id: 'l2' }, person: 'user_dana' }, 'desk')
+    written.result.record._owner.should.equal('user_dana')
+    const gone = await rpc('wiki.del', { path: 'acme:progress', key: 'l1', person: 'user_dana' }, 'desk')
+    gone.result.record._owner.should.equal('user_dana')
+
+    // and who holds rows
+    const people = await rpc('wiki.recordOwners', { path: 'acme:progress' }, 'desk')
+    people.result.owners.map((entry) => entry.owner).should.deepEqual(['user_admin', 'user_dana'])
+
+    // a site for anyone else names nobody but its own person
+    const refused = await rpc('wiki.records', { path: 'acme:progress', person: 'user_admin' }, 'site')
+    refused.error.message.should.match(/another person's rows/)
   })
 
   it('files a site\'s write under the person it acts for', async () => {
