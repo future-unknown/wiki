@@ -67,10 +67,28 @@ describe('wiki-api: personal tables', () => {
     admins.result.record._owner.should.equal('user_admin')
   })
 
-  it('takes no person on a write', async () => {
+  it('writes the row of the person an admin names, and nobody else may name another', async () => {
     const { rpc } = await createApi()
-    const body = await rpc('wiki.set', { path: 'acme:progress', value: { id: 'l1' }, person: 'user_eli' }, 'dana')
-    body.error.message.should.match(/always written as your own row/)
+    const refused = await rpc('wiki.set', { path: 'acme:progress', value: { id: 'l1' }, person: 'user_eli' }, 'dana')
+    refused.error.message.should.match(/read, written and deleted by the wiki's admins/)
+
+    const written = await rpc('wiki.set', { path: 'acme:progress', value: { id: 'l1', note: 'from the office' }, person: 'user_dana' }, 'admin')
+    written.result.record._owner.should.equal('user_dana')
+    written.result.rows.should.deepEqual({ of: 'person', person: 'user_dana' })
+
+    // the person reads it as their own, and it is nobody else's
+    const hers = await rpc('wiki.get', { path: 'acme:progress', key: 'l1' }, 'dana')
+    hers.result.record.note.should.equal('from the office')
+    const admins = await rpc('wiki.records', { path: 'acme:progress', mine: true }, 'admin')
+    admins.result.records.should.deepEqual([])
+
+    // naming yourself is your own row, as naming nobody is
+    const own = await rpc('wiki.set', { path: 'acme:progress', value: { id: 'l2' }, person: 'user_dana' }, 'dana')
+    own.result.record._owner.should.equal('user_dana')
+
+    // a shared table takes no person
+    const shared = await rpc('wiki.set', { path: 'acme:lessons', value: { id: 'a' }, person: 'user_dana' }, 'admin')
+    shared.error.message.should.match(/apply to a personal table/)
   })
 
   it('files a site\'s write under the person it acts for', async () => {

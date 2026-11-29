@@ -215,12 +215,12 @@ under it, and a page with pages under it takes no key and no records
 (`LeafPageError`, refused on write, on move and on `set`); a table that
 already had pages under it keeps working, and its pages move out.
 A table with `metadata.personal` (`true`, or `{"rows": n}`) is a
-**personal table**: one set of rows per person. A write is always the
+**personal table**: one set of rows per person. A write is the
 writer's own row, a read answers with the reader's own rows, and two
 people may each hold a row under one key. A principal the host marks
 `everyone` (a wiki's admins, say) reads every person's rows, each
-stamped `_owner`, and may name one person (`person`) to read or delete
-theirs; `wiki.recordOwners` lists the people a table holds rows for.
+stamped `_owner`, and may name one person (`person`) to read, write or
+delete theirs; `wiki.recordOwners` lists the people a table holds rows for.
 `wiki.clear` removes every row one person holds, and the versions kept
 of them — a person's own, or the person an `everyone` principal names.
 Each person holds at most `rows` rows (1000 unless declared;
