@@ -55,8 +55,8 @@ describe('wiki CLI (end to end)', () => {
       result.stdout.should.containEql('acme')
       result.stdout.should.containEql('└── about')
       result.stdout.should.containEql('├── bar')
-      result.stdout.should.containEql('This is the acme wiki')
-      result.stdout.should.containEql('This is all about foo')
+      // A preview is a page's title, or the description it declares: never its text.
+      result.stdout.should.not.containEql('This is all about foo')
     })
 
     it('searches within the wiki', async () => {

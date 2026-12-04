@@ -163,12 +163,14 @@ wiki meta acme:usage '{"retain": null}'
 Shows the hierarchy with one-line previews. Scope it to any subtree and limit
 it with `--depth <n>`. Supports `--change` / `--at` for historical trees and
 `--json` for the full structured tree. A tree carries no page's text: each
-page says what it is in a line (`summary`: the `description` in its
-metadata, or failing that the start of its text) and how long its text is
-(`size`, in characters), and carries `records` — `{ count, latestTs }` when
-the page holds records, `null` otherwise — so you can find the page to read,
-and the pages that carry data, without reading each one. Give a page you
-write a `description` in its metadata (`wiki meta`) and the tree says it.
+page carries the line its metadata says about it (`summary`: its
+`description`, `null` when it has none) and how long its text is (`size`,
+in characters), and carries `records` — `{ count, latestTs }` when the page
+holds records, `null` otherwise — so you can find the page to read, and the
+pages that carry data, without reading each one. Nothing is made up from a
+page's text: give every page you write a `description` in its metadata
+(`wiki meta`), one plain sentence of at most 200 characters saying what the
+page is for, and give one to a page you change that has none.
 
 ```bash
 wiki tree acme: --depth 2
