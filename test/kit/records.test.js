@@ -102,6 +102,28 @@ describe('records', () => {
       should(exact.cursor).be.undefined()
     })
 
+    it('refuses a cursor from another read in words that say what to send', async () => {
+      const { kit } = await createRecordsKit()
+      const { wikiId } = await seedAcme(kit)
+      for (let day = 1; day <= 5; day += 1) {
+        await kit.putRecord({
+          wikiId, path: 'about.foo', value: { day }, ts: `2026-01-0${day}T00:00:00Z`, actor: agent
+        })
+      }
+      await kit.putRecord({ wikiId, path: 'about.bar', value: { day: 1 }, ts: '2026-01-01T00:00:00Z', actor: agent })
+      const first = await kit.getRecords({ wikiId, path: 'about.foo', limit: 2 })
+
+      // another span of time, and another page
+      await kit.getRecords({ wikiId, path: 'about.foo', since: '2026-01-04T00:00:00Z', cursor: first.cursor })
+        .should.be.rejectedWith(/cursor does not continue this read/)
+      await kit.getRecords({ wikiId, path: 'about.bar', cursor: first.cursor })
+        .should.be.rejectedWith(/cursor does not continue this read/)
+
+      // a span that still holds the cursor's place continues from it
+      const later = await kit.getRecords({ wikiId, path: 'about.foo', until: '2026-01-04T00:00:00Z', cursor: first.cursor })
+      later.records.map((record) => record.day).should.deepEqual([3, 4])
+    })
+
     it('reads in reverse — newest first — and pages on from there', async () => {
       const { kit } = await createRecordsKit()
       const { wikiId } = await seedAcme(kit)
