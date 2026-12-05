@@ -191,7 +191,10 @@ describe('wiki-api', () => {
 
       const one = await rpc('wiki.edit', { path: 'acme:plan', oldString: 'Ship it.', newString: 'Shipped.', message: 'done' })
       one.result.replaced.should.equal(1)
-      one.result.node.content.should.equal('Q3 targets. Q3 hires. Shipped.')
+      // A write answers with the page, not its text: its length says the edit landed.
+      should(one.result.node.content).be.undefined()
+      one.result.node.size.should.equal('Q3 targets. Q3 hires. Shipped.'.length)
+      ;(await rpc('wiki.read', { path: 'acme:plan' })).result.content.should.equal('Q3 targets. Q3 hires. Shipped.')
       const all = await rpc('wiki.edit', { path: 'acme:plan', oldString: 'Q3', newString: 'Q4', replaceAll: true })
       all.result.replaced.should.equal(2)
       ;(await rpc('wiki.read', { path: 'acme:plan' })).result.content.should.equal('Q4 targets. Q4 hires. Shipped.')
