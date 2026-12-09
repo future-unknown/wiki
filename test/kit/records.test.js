@@ -270,6 +270,60 @@ describe('records', () => {
       record.by.should.equal('a')
     })
 
+    it('adds a row only where its key is free, with ifAbsent', async () => {
+      const { kit } = await createRecordsKit()
+      const { wikiId } = await seedAcme(kit)
+      await seedTasks(kit, wikiId)
+
+      const first = await kit.putRecord({
+        wikiId, path: 'tasks', value: { id: 't-1', by: 'a' }, ifAbsent: true, actor: agent
+      })
+      first._v.should.equal(1)
+
+      await kit.putRecord({
+        wikiId, path: 'tasks', value: { id: 't-1', by: 'b' }, ifAbsent: true, actor: agent
+      }).should.be.rejectedWith(/a record with this key is already there/)
+      await kit.putRecord({
+        wikiId, path: 'tasks', value: { id: 't-1', by: 'b' }, ifAbsent: true, actor: agent
+      }).should.be.rejectedWith(RevisionConflictError)
+      const { record } = await kit.getRecords({ wikiId, path: 'tasks', key: 't-1' })
+      record.by.should.equal('a')
+      record._v.should.equal(1)
+
+      // Two writers adding the same key at once: one row, one refusal.
+      const raced = await Promise.allSettled(['a', 'b'].map((by) => kit.putRecord({
+        wikiId, path: 'tasks', value: { id: 't-2', by }, ifAbsent: true, actor: agent
+      })))
+      raced.filter((result) => result.status === 'fulfilled').length.should.equal(1)
+      raced.find((result) => result.status === 'rejected').reason.should.be.instanceOf(RevisionConflictError)
+      ;(await kit.getRecords({ wikiId, path: 'tasks', key: 't-2' })).record._v.should.equal(1)
+
+      // A deleted row's key is free again, and its history goes on.
+      await kit.deleteRecord({ wikiId, path: 'tasks', key: 't-1', actor: agent })
+      const again = await kit.putRecord({
+        wikiId, path: 'tasks', value: { id: 't-1', by: 'c' }, ifAbsent: true, actor: agent
+      })
+      again.by.should.equal('c')
+      again._v.should.be.above(1)
+    })
+
+    it('takes ifAbsent alone, and only on a table', async () => {
+      const { kit } = await createRecordsKit()
+      const { wikiId } = await seedAcme(kit)
+      await seedTasks(kit, wikiId)
+
+      await kit.putRecord({ wikiId, path: 'tasks', value: { id: 't-1' }, ifAbsent: true, ifVersion: 1, actor: agent })
+        .should.be.rejectedWith(ValidationError)
+      await kit.putRecord({ wikiId, path: 'tasks', value: { id: 't-1' }, ifAbsent: 'yes', actor: agent })
+        .should.be.rejectedWith(ValidationError)
+      await kit.putRecord({ wikiId, path: 'about.foo', value: { n: 1 }, ifAbsent: true, actor: agent })
+        .should.be.rejectedWith(ValidationError)
+      // false is the write as it always was.
+      await kit.putRecord({ wikiId, path: 'tasks', value: { id: 't-1' }, actor: agent })
+      const replaced = await kit.putRecord({ wikiId, path: 'tasks', value: { id: 't-1', n: 2 }, ifAbsent: false, actor: agent })
+      replaced._v.should.equal(2)
+    })
+
     it('requires the key field and refuses ts', async () => {
       const { kit } = await createRecordsKit()
       const { wikiId } = await seedAcme(kit)

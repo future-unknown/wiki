@@ -439,6 +439,18 @@ describe('wiki-api', () => {
       conflict.error.data.code.should.equal('REVISION_CONFLICT')
     })
 
+    it('adds a row only where its key is free, with ifAbsent', async () => {
+      const { rpc } = await createTestApi()
+      await rpc('wiki.write', { path: 'acme:tasks', content: 'Tasks.', metadata: { key: 'id' } })
+      const added = await rpc('wiki.set', { path: 'acme:tasks', value: { id: 't-1', by: 'a' }, ifAbsent: true })
+      added.result.record._v.should.equal(1)
+      const taken = await rpc('wiki.set', { path: 'acme:tasks', value: { id: 't-1', by: 'b' }, ifAbsent: true })
+      taken.error.data.code.should.equal('REVISION_CONFLICT')
+      taken.error.message.should.match(/a record with this key is already there/)
+      const read = await rpc('wiki.get', { path: 'acme:tasks', key: 't-1' })
+      read.result.record.by.should.equal('a')
+    })
+
     it('reads a table record’s versions, one version with the one before, and the table at a moment', async () => {
       const { rpc } = await createTestApi()
       await rpc('wiki.write', { path: 'acme:tasks', content: 'Tasks.', metadata: { key: 'id' } })

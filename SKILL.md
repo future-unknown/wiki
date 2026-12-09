@@ -342,7 +342,10 @@ One declaration decides how a page's records behave:
   (`{"versions": n}`) keeps only the newest n. `--if-version <n>` makes
   the write conditional on the record's current `_v` — when two agents
   race to update the same record, exactly one wins and the loser exits
-  with a conflict.
+  with a conflict. `--if-absent` adds the row only if its key is free:
+  use it whenever you add a new row, so that two agents choosing the
+  same key never overwrite each other — the second exits with a
+  conflict and picks another key.
 - **A log** — no key declared. `set` adds an entry. `_ts` is when it
   happened — `--ts <iso>` backfills it — and `_written` when the wiki
   got it. `metadata.retain` (`{"days": n}`) expires old records, so do
@@ -374,7 +377,7 @@ record's data into another to show them together.
 
 Read options follow the sort order. On a log records sort by time, so
 `--latest`, `--since`, and `--until` mean what they say. On a table
-records sort by key: `--since`/`--until` bound the key range and
+records sort by key: `--since`/`--until` are refused, and
 `--latest` returns the highest key, not the most recent write — read
 `_ts` on the records to judge recency. Changing `key` on a page that
 already holds records does not rewrite them: earlier records keep
@@ -389,11 +392,13 @@ stamps.
 ### Write a record — `wiki set <path> [json]`
 
 Supply the record inline or via stdin (inline wins). The page must
-already exist. Tables take `--if-version <n>`; logs take `--ts <iso>`.
+already exist. Tables take `--if-version <n>` or `--if-absent`; logs
+take `--ts <iso>`.
 
 ```bash
 wiki set acme:usage '{"requests": 1042}'
 wiki set acme:tasks '{"id": "t-41", "status": "claimed", "by": "agent-7"}' --if-version 1
+wiki set acme:tasks '{"id": "t-42", "status": "todo"}' --if-absent
 wiki set acme:usage --ts 2026-08-01T00:00:00Z < record.json
 wiki set acme:crm.contacts '{"id": "jo", "name": "Jo Smith", "content": "## Intro\n\nMet at the summit."}'
 ```
@@ -414,7 +419,8 @@ wiki get acme:crm.contacts/jo --json
 The page's records in sort order — time on logs,
 key on tables — or `--reverse` for newest first on a log (highest key
 first on a table). `--latest` returns only the newest (and combines
-with nothing else); `--since <iso>` / `--until <iso>` bound the range;
+with nothing else); `--since <iso>` / `--until <iso>` bound a log's range
+(a table refuses them);
 `--limit <n>` caps it; when more records remain the result carries a
 continuation token — pass it back with `--cursor <token>` to continue.
 To read recent activity, prefer `--reverse --limit <n>` over paging
