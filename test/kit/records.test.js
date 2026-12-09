@@ -214,6 +214,26 @@ describe('records', () => {
       read.record._v.should.equal(2)
     })
 
+    it('refuses a range of time, being in key order', async () => {
+      const { kit } = await createRecordsKit()
+      const { wikiId } = await seedAcme(kit)
+      await seedTasks(kit, wikiId)
+      // Keys on either side of where a timestamp would sort.
+      for (const id of ['1-early', '9-late', 'z-last']) {
+        await kit.putRecord({ wikiId, path: 'tasks', value: { id }, actor: agent })
+      }
+
+      await kit.getRecords({ wikiId, path: 'tasks', since: '2026-01-01T00:00:00Z' })
+        .should.be.rejectedWith(/a table is read in key order/)
+      await kit.getRecords({ wikiId, path: 'tasks', until: '2026-01-01T00:00:00Z' })
+        .should.be.rejectedWith(ValidationError)
+      await kit.getRecords({ wikiId, path: 'tasks', reverse: true, since: '2026-01-01T00:00:00Z' })
+        .should.be.rejectedWith(ValidationError)
+
+      const all = await kit.getRecords({ wikiId, path: 'tasks' })
+      all.records.map((record) => record._id).should.deepEqual(['1-early', '9-late', 'z-last'])
+    })
+
     it('reads one record by key and combines key with nothing else', async () => {
       const { kit } = await createRecordsKit()
       const { wikiId } = await seedAcme(kit)
